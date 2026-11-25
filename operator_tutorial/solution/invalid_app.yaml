@@ -1,0 +1,7 @@
+apiVersion: webapp.example.com/v1alpha1
+kind: App
+metadata:
+  name: app-invalid
+spec:
+  image: ""
+  replicas: -1

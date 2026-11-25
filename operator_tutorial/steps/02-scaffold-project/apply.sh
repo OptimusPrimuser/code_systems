@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ORIG_ENV_PROJECT_NAME="${PROJECT_NAME:-}"
+ORIG_ENV_PROJECT_DIR="${PROJECT_DIR:-}"
+ORIG_ENV_REPO="${REPO:-}"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../common/lib.sh
+source "$SCRIPT_DIR/../../common/lib.sh"
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [options]
+
+Options:
+  --name NAME                Project name (DNS-1123 label; default: $PROJECT_NAME)
+  --dir PATH                 Target project directory (default: $PROJECT_DIR)
+  --repo MODULE              Go module path (default: $REPO)
+  --cluster NAME             Kind cluster name (default: $CLUSTER_NAME)
+  --img IMAGE                Operator container image (default: $IMG)
+  --container-tool TOOL      Container runtime: docker or podman (default: $CONTAINER_TOOL)
+  -h, --help                 Show this help message
+
+Precedence: CLI flag > environment variable > .tutorial.env > default
+
+Examples:
+  $(basename "$0")
+  $(basename "$0") --dir ~/work/my-operator --name my-operator
+  $(basename "$0") --dir ~/work/my-operator --name my-operator --repo github.com/me/my-operator
+EOF
+}
+
+flag_name=""
+flag_dir=""
+flag_repo=""
+flag_name_set=0
+flag_dir_set=0
+flag_repo_set=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --name)
+      [[ $# -ge 2 ]] || fail "--name requires a value"
+      flag_name="$2"
+      flag_name_set=1
+      shift 2
+      ;;
+    --dir)
+      [[ $# -ge 2 ]] || fail "--dir requires a path"
+      flag_dir="$2"
+      flag_dir_set=1
+      shift 2
+      ;;
+    --repo)
+      [[ $# -ge 2 ]] || fail "--repo requires a Go module path"
+      flag_repo="$2"
+      flag_repo_set=1
+      shift 2
+      ;;
+    --cluster)
+      [[ $# -ge 2 ]] || fail "--cluster requires a cluster name"
+      _FLAG_CLUSTER_NAME="$2"
+      shift 2
+      ;;
+    --img)
+      [[ $# -ge 2 ]] || fail "--img requires an image reference"
+      _FLAG_IMG="$2"
+      shift 2
+      ;;
+    --container-tool)
+      [[ $# -ge 2 ]] || fail "--container-tool requires docker or podman"
+      _FLAG_CONTAINER_TOOL="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      fail "Unknown argument: $1 (see --help)"
+      ;;
+  esac
+done
+
+resolve_config
+
+ask() {
+  local var_name="$1"
+  local prompt="$2"
+  local default_val="$3"
+  local ans=""
+  read -r -p "${prompt} [${default_val}]: " ans || true
+  if [[ -z "$ans" ]]; then
+    ans="$default_val"
+  fi
+  printf -v "$var_name" '%s' "$ans"
+}
+
+step_header "Step 02: Scaffolding Kubebuilder Project"
+
+old_name="$PROJECT_NAME"
+default_dir_pattern="$TUTORIAL_ROOT/$old_name"
+default_repo_pattern="example.com/$old_name"
+
+if [[ "$flag_name_set" -eq 1 ]]; then
+  PROJECT_NAME="$flag_name"
+elif [[ -t 0 ]]; then
+  ask PROJECT_NAME "Project name (DNS-1123 lowercase)" "$PROJECT_NAME"
+fi
+
+if [[ "$flag_dir_set" -eq 0 && "$PROJECT_DIR" == "$default_dir_pattern" ]]; then
+  PROJECT_DIR="$TUTORIAL_ROOT/$PROJECT_NAME"
+fi
+if [[ "$flag_repo_set" -eq 0 && "$REPO" == "$default_repo_pattern" ]]; then
+  REPO="example.com/$PROJECT_NAME"
+fi
+
+if [[ "$flag_dir_set" -eq 1 ]]; then
+  PROJECT_DIR="$flag_dir"
+elif [[ -t 0 ]]; then
+  ask PROJECT_DIR "Project directory" "$PROJECT_DIR"
+fi
+
+if [[ "$flag_repo_set" -eq 1 ]]; then
+  REPO="$flag_repo"
+elif [[ -t 0 ]]; then
+  ask REPO "Go module path" "$REPO"
+fi
+
+if ! validate_project_name "$PROJECT_NAME"; then
+  fail "Invalid project name '$PROJECT_NAME': use lowercase letters, digits and '-', must start/end with an alphanumeric character, max 63 chars"
+fi
+
+if [[ -z "$REPO" || "$REPO" =~ [[:space:]] ]]; then
+  fail "Invalid Go module path '$REPO': must be non-empty and contain no spaces"
+fi
+
+dir="$(_abs_path "$PROJECT_DIR")"
+[[ -n "$dir" ]] || fail "Project directory cannot be empty"
+mkdir -p "$dir"
+dir="$(cd "$dir" && pwd)"
+
+if [[ -f "$dir/PROJECT" ]]; then
+  existing_name="$(awk -F': *' '/^projectName:/{print $2; exit}' "$dir/PROJECT" | tr -d '\r"'\''')"
+  existing_repo="$(awk -F': *' '/^repo:/{print $2; exit}' "$dir/PROJECT" | tr -d '\r"'\''')"
+  if [[ -n "$existing_name" && "$existing_name" != "$PROJECT_NAME" ]]; then
+    warn "Existing PROJECT in $dir has projectName='$existing_name' (using it instead of '$PROJECT_NAME')"
+    PROJECT_NAME="$existing_name"
+  fi
+  if [[ -n "$existing_repo" && "$existing_repo" != "$REPO" ]]; then
+    warn "Existing PROJECT in $dir has repo='$existing_repo' (using it instead of '$REPO')"
+    REPO="$existing_repo"
+  fi
+  info "PROJECT file already exists at $dir/PROJECT; skipping kubebuilder init."
+else
+  if [[ -n "$(ls -A "$dir")" ]]; then
+    warn "Target directory $dir is not empty; kubebuilder init may refuse non-empty directories."
+  fi
+  info "Initializing Kubebuilder project '$PROJECT_NAME' (repo '$REPO') in $dir"
+  (
+    cd "$dir"
+    kubebuilder init --domain example.com --repo "$REPO" --project-name "$PROJECT_NAME"
+  )
+fi
+
+{
+  echo "# Generated by steps/02-scaffold-project/apply.sh"
+  printf 'CFG_PROJECT_DIR=%q\n' "$dir"
+  printf 'CFG_PROJECT_NAME=%q\n' "$PROJECT_NAME"
+  printf 'CFG_REPO=%q\n' "$REPO"
+} > "$TUTORIAL_CONFIG"
+
+if [[ -n "$ORIG_ENV_PROJECT_NAME" && "$ORIG_ENV_PROJECT_NAME" != "$PROJECT_NAME" ]]; then
+  warn "Environment variable PROJECT_NAME='$ORIG_ENV_PROJECT_NAME' will override saved config ('$PROJECT_NAME') in later steps."
+fi
+if [[ -n "$ORIG_ENV_PROJECT_DIR" && "$ORIG_ENV_PROJECT_DIR" != "$dir" ]]; then
+  warn "Environment variable PROJECT_DIR='$ORIG_ENV_PROJECT_DIR' will override saved config ('$dir') in later steps."
+fi
+if [[ -n "$ORIG_ENV_REPO" && "$ORIG_ENV_REPO" != "$REPO" ]]; then
+  warn "Environment variable REPO='$ORIG_ENV_REPO' will override saved config ('$REPO') in later steps."
+fi
+
+_FLAG_PROJECT_NAME="$PROJECT_NAME"
+_FLAG_PROJECT_DIR="$dir"
+_FLAG_REPO="$REPO"
+resolve_config
+
+info "Saved tutorial configuration to $TUTORIAL_CONFIG:"
+info "  Project dir       : $PROJECT_DIR"
+info "  Project name      : $PROJECT_NAME"
+info "  Go module (repo)  : $REPO"
+info "  Operator namespace: $OPERATOR_NS"
+info "  Manager deployment: $MANAGER_DEPLOY"
+info "  Default image     : $IMG"
+
+pass "Kubebuilder project scaffolded at $dir"

@@ -1,0 +1,11 @@
+apiVersion: webapp.example.com/v1alpha1
+kind: App
+metadata:
+  labels:
+    app.kubernetes.io/name: app-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: app-sample
+spec:
+  image: nginx:1.27
+  replicas: 2
+  port: 80
