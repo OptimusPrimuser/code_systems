@@ -1,0 +1,7 @@
+# Generated Kubebuilder project and saved tutorial config
+operator_tutorial/app-operator/
+operator_tutorial/.tutorial.env
+
+# OS & editor files
+.DS_Store
+*.swp
