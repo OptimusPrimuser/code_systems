@@ -1,4 +1,4 @@
-# Kubernetes Operator Tutorial (Go + Kubebuilder)
+# Kubernetes Operator Tutorial (Go + Kubebuilder) (Currently Validating!!)
 
 A hands-on guide to building and testing a Kubernetes Operator in **Go** using **Kubebuilder (v4)**.
 
