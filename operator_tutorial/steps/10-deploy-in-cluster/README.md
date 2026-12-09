@@ -8,7 +8,7 @@ Deploying your operator inside the cluster works in three stages:
 
 1. **Build (`make docker-build`)**: Uses the scaffolded `Dockerfile` to package `manager` into a container image.
 2. **Load (`kind load`)**: Copies that local image straight into the `kind` node so Kubernetes can run it without pushing to a remote registry.
-3. **Deploy (`make deploy`)**: Uses Kustomize (`config/default`) to install:
+3. **Deploy (`make deploy`)**: First updates the controller-manager image in `config/manager/kustomization.yaml` via `kustomize edit set image controller=${IMG}`, then uses Kustomize (`config/default`) to install:
    - Namespace `app-operator-system` (`<project-name>-system` if you chose a custom project name)
    - ServiceAccount, ClusterRole (`config/rbac/role.yaml`), and ClusterRoleBinding
    - Deployment `app-operator-controller-manager` (`<project-name>-controller-manager` if you chose a custom project name)
@@ -51,6 +51,16 @@ make deploy IMG=localhost/app-operator:v0.1.0
 ```
 
 > **Why `localhost/`?** Podman tags local images as `localhost/...`. If you deploy with `IMG=app-operator:v0.1.0`, Kubernetes tries to pull from `docker.io/library/app-operator:v0.1.0` and the Pod gets stuck in `ErrImagePull`.
+
+> **Podman `.dockerignore` gotcha (`buildah#6417`):** If `make docker-build` fails with `package cmd/main.go is not in std`, it's because Kubebuilder's `.dockerignore` starts with `**` followed by `!**/*.go`. Docker peeks inside ignored folders to find `.go` files, while Podman (Buildah) stops walking as soon as a folder matches `**`—so `go.mod`/`go.sum` at the root get copied, but `cmd/main.go`, `api/`, and `internal/` are skipped. Fix it by un-ignoring your source directories above `!**/*.go` in `<project-dir>/.dockerignore`:
+> ```gitignore
+> !cmd
+> !api
+> !api/v1alpha1
+> !internal
+> !internal/controller
+> ```
+> (Or use `!*/` to let Buildah traverse all directories.)
 
 ## Automated Setup & Verification
 

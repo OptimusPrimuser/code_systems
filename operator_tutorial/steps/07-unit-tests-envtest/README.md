@@ -6,8 +6,12 @@ In this step, **you** write controller tests in `<project-dir>/internal/controll
 
 ### 1. What `envtest` Runs (and What It Skips)
 
-- **What runs**: A real local `kube-apiserver` and `etcd` with your CRD already installed by `internal/controller/suite_test.go`.
-- **What does NOT run**: There is **no `kubelet`**, no containers, and no built-in Kubernetes controllers (no Deployment controller or garbage collector). Because no Pods start, `Available` stays `False` (`Progressing`), and deleting an `App` does not auto-delete its `Deployment` or `Service` (we test live cleanup against `kind` in Step 08).
+In a real cluster (like `kind`), `kube-apiserver` and `etcd` only **store** objects, while separate Kubernetes worker programs (`kube-controller-manager`, `kube-scheduler`, `kubelet`) start Pods and clean up deleted owners. `envtest` launches just the compiled `kube-apiserver` and `etcd` binaries directly on your machine (no containers or VM) with your `App` CRD installed—none of the worker programs run:
+
+| What happens | In a real cluster (`kind`) | In `envtest` |
+| --- | --- | --- |
+| Operator creates a `Deployment` (`replicas: 2`) | Kubernetes' **Deployment controller** creates a `ReplicaSet` → **scheduler** places Pods → **`kubelet`** starts nginx containers → `dep.Status.AvailableReplicas` becomes `2` → `App` becomes `Available=True`. | The `Deployment` is just saved in `etcd`. Nothing creates Pods or runs containers, so `dep.Status.AvailableReplicas` stays **`0`**, and your controller sets `Available=False` (`Progressing`). |
+| You delete the `App` | Kubernetes' **Garbage Collector** reads the `OwnerReference` ("Property of this `App`") tag and deletes the `Deployment` and `Service` automatically. | **No Garbage Collector** runs, so the `App` is deleted while its `Deployment` and `Service` remain in `etcd` (live cleanup is tested against `kind` in Step 08). |
 
 ```mermaid
 graph LR
@@ -16,17 +20,39 @@ graph LR
   Env -->|no GC controller| NoGC[Owned Deployment and Service stay after App delete]
 ```
 
-### 2. Writing Tests with Ginkgo & Gomega
+### 2. How Kubebuilder Wires Ginkgo + `envtest`
 
-`suite_test.go` provides package-level `k8sClient` and `ctx` connected to `envtest`. Using an unrelated `ConfigMap`, a test looks like:
+New to Ginkgo and Gomega? Read [Ginkgo & Gomega Basics](GINKGO_GOMEGA.md) first for how `Describe`, `It`, lifecycle hooks, and `Expect` work in plain Go.
+
+In your operator project, `internal/controller/suite_test.go` wires Kubernetes into that Ginkgo lifecycle:
+
+- **`BeforeSuite`**: Starts `envtest` (`kube-apiserver` + `etcd` + your `App` CRD) once for the package and creates the shared `k8sClient` and `ctx`.
+- **`AfterSuite`**: Shuts `envtest` down cleanly after all specs finish.
+- **`BeforeEach` / `AfterEach`** (in `app_controller_test.go`): Creates or deletes test Kubernetes objects around each `It` block so tests stay isolated.
+
+Using a made-up `ConfigMap` with `k8sClient` and `ctx`, a Kubernetes test block looks like:
 
 ```go
-It("creates a ConfigMap", func() {
-    cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "demo", Namespace: "default"}}
-    Expect(k8sClient.Create(ctx, cm)).To(Succeed())
+var _ = Describe("ConfigMap demo", func() {
+    nn := types.NamespacedName{Name: "demo", Namespace: "default"}
 
-    fetched := &corev1.ConfigMap{}
-    Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "demo", Namespace: "default"}, fetched)).To(Succeed())
+    AfterEach(func() {
+        cm := &corev1.ConfigMap{}
+        if err := k8sClient.Get(ctx, nn, cm); err == nil {
+            Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, cm))).To(Succeed())
+        }
+    })
+
+    It("creates and reads a ConfigMap", func() {
+        By("creating the ConfigMap")
+        cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "demo", Namespace: "default"}}
+        Expect(k8sClient.Create(ctx, cm)).To(Succeed())
+
+        By("checking its name")
+        fetched := &corev1.ConfigMap{}
+        Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
+        Expect(fetched.Name).To(Equal("demo"))
+    })
 })
 ```
 

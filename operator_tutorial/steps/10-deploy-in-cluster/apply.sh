@@ -14,6 +14,13 @@ require_project
 info "Switching kubectl context to kind-${CLUSTER_NAME}"
 kubectl config use-context "kind-${CLUSTER_NAME}" >/dev/null
 
+if [[ "$CONTAINER_TOOL" == "podman" && -f "$PROJECT_DIR/.dockerignore" ]]; then
+  if grep -qx '\*\*' "$PROJECT_DIR/.dockerignore" && ! grep -Eq '^!(cmd|\*/)' "$PROJECT_DIR/.dockerignore"; then
+    warn "Podman/Buildah skips directories matched by '**' in .dockerignore (buildah#6417)."
+    warn "If the build fails with 'package cmd/main.go is not in std', add !cmd, !api, !api/v1alpha1, !internal, !internal/controller (or !*/) above !**/*.go in $PROJECT_DIR/.dockerignore."
+  fi
+fi
+
 info "Building operator image $IMG with $CONTAINER_TOOL"
 (cd "$PROJECT_DIR" && make docker-build CONTAINER_TOOL="$CONTAINER_TOOL" IMG="$IMG")
 

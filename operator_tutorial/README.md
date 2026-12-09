@@ -169,6 +169,7 @@ Try solving the coding steps using the checklists and hints first. If you get st
   systemd-run --user --scope --property=Delegate=yes kind create cluster --name operator-tutorial
   ```
 - **`make test` fails downloading envtest binaries**: On the first run, `make test` downloads `setup-envtest` and Kubernetes binaries (`kube-apiserver`, `etcd`), which requires internet access.
+- **`make docker-build` with Podman fails with `package cmd/main.go is not in std`**: Podman (Buildah `buildah#6417`) stops traversing directories matched by `**` in Kubebuilder's `.dockerignore`, skipping `cmd/`, `api/`, and `internal/`. Add `!cmd`, `!api`, `!api/v1alpha1`, `!internal`, `!internal/controller` (or `!*/`) above `!**/*.go` in `.dockerignore`—see [Step 10](steps/10-deploy-in-cluster/README.md#using-podman).
 - **Step 10 warns about a running `bin/manager` process**: If you left `make run` or `bin/manager` running from Steps 08–09, stop it before testing Step 10 so two operators don't fight over the same `App` resources.
 - **`kind load` fails**: Make sure the cluster exists (`kind get clusters`, with `KIND_EXPERIMENTAL_PROVIDER=podman` exported for Podman) and the image tag matches `IMG` (`app-operator:v0.1.0` for Docker or `localhost/app-operator:v0.1.0` for Podman).
 - **Pod stuck in `ErrImagePull` / `ImagePullBackOff` in Step 10**:
