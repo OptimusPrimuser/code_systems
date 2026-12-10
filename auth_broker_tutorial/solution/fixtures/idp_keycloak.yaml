@@ -1,0 +1,10 @@
+apiVersion: identity.example.com/v1alpha1
+kind: IdentityProvider
+metadata:
+  name: keycloak-demo
+spec:
+  type: keycloak
+  baseURL: __KEYCLOAK_URL__
+  realm: broker-demo
+  credentialsSecretRef:
+    name: keycloak-admin-creds

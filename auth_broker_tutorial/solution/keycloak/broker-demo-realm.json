@@ -1,0 +1,5 @@
+{
+  "realm": "broker-demo",
+  "enabled": true,
+  "displayName": "Auth Broker Demo Realm"
+}

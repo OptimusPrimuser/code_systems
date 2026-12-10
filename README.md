@@ -5,6 +5,7 @@ Hands-on systems and infrastructure tutorials.
 ## Tutorials
 
 - [Kubernetes Operator Tutorial (Go + Kubebuilder)](operator_tutorial/README.md) — Step-by-step guide with automated test scripts for building, testing, and deploying a Kubernetes operator.
+- [OIDC, SAML & OAuth2 Auth Broker Tutorial (Go CLI -> Kubernetes Operator)](auth_broker_tutorial/README.md) (Validating) — Build a unified OAuth2, OIDC, and SAML 2.0 client broker in Go, test it against local Keycloak, and translate it into a Kubebuilder operator (prerequisite: Kubernetes Operator Tutorial).
 
 ## Authoring New Tutorials
 

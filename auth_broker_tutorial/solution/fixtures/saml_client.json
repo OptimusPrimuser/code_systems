@@ -1,0 +1,11 @@
+{
+  "name": "cli-saml-app",
+  "description": "CLI demo SAML 2.0 Service Provider",
+  "protocol": "saml",
+  "saml": {
+    "entityID": "urn:example:cli-saml-app",
+    "acsURL": "https://app.example.com/saml/acs",
+    "sloURL": "https://app.example.com/saml/slo",
+    "nameIDFormat": "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
+  }
+}

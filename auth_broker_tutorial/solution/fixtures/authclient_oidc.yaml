@@ -1,0 +1,23 @@
+apiVersion: identity.example.com/v1alpha1
+kind: AuthClient
+metadata:
+  name: demo-oidc
+spec:
+  providerRef: keycloak-demo
+  protocol: oidc
+  clientName: demo-oidc-client
+  description: Kubernetes-managed OIDC web client
+  outputSecretName: demo-oidc-creds
+  syncInterval: 5s
+  oidc:
+    redirectURIs:
+      - http://localhost:3000/callback
+    postLogoutURIs:
+      - http://localhost:3000/logout
+    grantTypes:
+      - authorization_code
+      - client_credentials
+    scopes:
+      - openid
+      - profile
+      - email

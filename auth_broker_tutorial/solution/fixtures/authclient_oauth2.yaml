@@ -1,0 +1,16 @@
+apiVersion: identity.example.com/v1alpha1
+kind: AuthClient
+metadata:
+  name: demo-oauth2
+spec:
+  providerRef: keycloak-demo
+  protocol: oauth2
+  clientName: demo-oauth2-client
+  description: Kubernetes-managed OAuth2 machine client
+  outputSecretName: demo-oauth2-creds
+  syncInterval: 10s
+  oauth2:
+    grantTypes:
+      - client_credentials
+    scopes:
+      - profile

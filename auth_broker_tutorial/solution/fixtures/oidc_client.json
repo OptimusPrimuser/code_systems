@@ -1,0 +1,11 @@
+{
+  "name": "cli-oidc-app",
+  "description": "CLI demo OIDC web app",
+  "protocol": "oidc",
+  "oidc": {
+    "redirectURIs": ["http://localhost:3000/callback"],
+    "postLogoutURIs": ["http://localhost:3000/logout"],
+    "grantTypes": ["authorization_code", "client_credentials"],
+    "scopes": ["openid", "profile", "email"]
+  }
+}

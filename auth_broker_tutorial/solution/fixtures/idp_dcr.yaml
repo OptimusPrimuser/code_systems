@@ -1,0 +1,9 @@
+apiVersion: identity.example.com/v1alpha1
+kind: IdentityProvider
+metadata:
+  name: dcr-demo
+spec:
+  type: dcr
+  issuerURL: http://keycloak.idp-system.svc.cluster.local:8080/realms/broker-demo
+  credentialsSecretRef:
+    name: keycloak-dcr-iat

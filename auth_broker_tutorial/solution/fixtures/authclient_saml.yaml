@@ -1,0 +1,16 @@
+apiVersion: identity.example.com/v1alpha1
+kind: AuthClient
+metadata:
+  name: demo-saml
+spec:
+  providerRef: keycloak-demo
+  protocol: saml
+  clientName: demo-saml-client
+  description: Kubernetes-managed SAML 2.0 Service Provider
+  outputSecretName: demo-saml-creds
+  syncInterval: 10s
+  saml:
+    entityID: urn:example:demo-saml
+    acsURL: https://app.example.com/saml/acs
+    sloURL: https://app.example.com/saml/slo
+    nameIDFormat: urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress

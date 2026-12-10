@@ -1,0 +1,11 @@
+apiVersion: identity.example.com/v1alpha1
+kind: AuthClient
+metadata:
+  name: invalid-client
+spec:
+  providerRef: keycloak-demo
+  protocol: saml
+  outputSecretName: invalid-creds
+  oauth2:
+    grantTypes:
+      - client_credentials

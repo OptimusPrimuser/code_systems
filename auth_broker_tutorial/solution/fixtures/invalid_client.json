@@ -1,0 +1,7 @@
+{
+  "name": "broken-client",
+  "protocol": "saml",
+  "oauth2": {
+    "grantTypes": ["client_credentials"]
+  }
+}

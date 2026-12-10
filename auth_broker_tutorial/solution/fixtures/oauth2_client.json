@@ -1,0 +1,9 @@
+{
+  "name": "cli-oauth2-app",
+  "description": "CLI demo OAuth2 machine client",
+  "protocol": "oauth2",
+  "oauth2": {
+    "grantTypes": ["client_credentials"],
+    "scopes": ["profile"]
+  }
+}
