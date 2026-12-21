@@ -64,6 +64,10 @@ func (b *LockerBoard) TakeIfPrefix(id, prefix string) bool {
 - **Overwriting a key**: Setting an existing key replaces both its value and its expiration time; `Len()` should still count it once.
 - **Accurate `Len()`**: Count only entries whose deadline is still in the future at the moment `Len()` reads them.
 
+> **Trade-off note on `Len()`:** Because lazy expiration leaves unread expired keys inside `items`, `len(c.items)` can over-report. This tutorial uses an exact `O(N)` scan under `RLock`—keep it read-only so it does not hold a write lock while counting. At very large cache sizes, an `O(N)` scan stalls writers while `RLock` is held. In production systems, two common alternatives are:
+> - **Approximate `O(1)` count**: Return `len(c.items)` directly and let the background sweeper (Step 03) bound how long expired entries linger.
+> - **Expiration min-heap**: Track entries ordered by `expiresAt` alongside the map so you can pop `k` expired keys in `O(k log N)` time, at the cost of `O(log N)` updates on `Set`/`Delete`/overwrite and extra bookkeeping.
+
 ## Your Task
 
 Edit `<project-dir>/cache.go`:
