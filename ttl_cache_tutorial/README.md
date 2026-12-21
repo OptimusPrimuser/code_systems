@@ -147,6 +147,6 @@ Try solving each coding step using the guide first. If you get stuck, the refere
 
 - **`go test -race` fails with `cgo: C compiler "gcc" not found`**: Install a C compiler (for example `build-essential` on Debian/Ubuntu or Xcode Command Line Tools on macOS) and ensure `CGO_ENABLED` is not set to `0`.
 - **Deadlock in Step 04 (`timed out waiting for key B loader`)**: Your mutex is still locked while `loader` runs. Unlock before calling `loader`, then lock again when storing the result and removing the in-flight entry.
-- **Goroutine leak detected in Step 03**: Make sure your background loop calls `defer ticker.Stop()` and `defer wg.Done()`, exits when `stopCh` closes, and `Close()` calls `wg.Wait()`.
+- **Goroutine leak detected in Step 03**: Make sure your background loop calls `defer ticker.Stop()` and `defer wg.Done()`, exits when `ctx.Done()` (or `stopCh`) closes, and `Close()` calls `wg.Wait()`.
 - **Waiters hang forever when a loader panics in Step 05**: Put panic recovery inside the loader goroutine's `defer`, remove the `inflight` entry, and always close `done` in that same `defer`.
 - **Starter stub still failing Step 02**: Expected! Step 02 verifies real map and lock usage and runs `TestPhase1_*` with `-race`.
