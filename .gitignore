@@ -3,6 +3,8 @@ operator_tutorial/app-operator/
 operator_tutorial/.tutorial.env
 auth_broker_tutorial/auth-broker/
 auth_broker_tutorial/.tutorial.env
+ttl_cache_tutorial/ttl-cache/
+ttl_cache_tutorial/.tutorial.env
 
 # OS & editor files
 .DS_Store
